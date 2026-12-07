@@ -21,6 +21,7 @@ import {
 } from "@platforma-sdk/model";
 import { kind } from "@platforma-open/milaboratories.humanness-score.kind";
 import { computeCoverageWarnings } from "./coverage";
+import { applyParams, templateParams } from "./params";
 export type * from "@milaboratories/helpers";
 
 type OldArgs = {
@@ -156,18 +157,16 @@ const DATASET_KEY_AXES: ReadonlySet<string> = new Set([
   "pl7.app/variantKey",
 ]);
 
-const dataModel = new DataModelBuilder({ kind })
+export const dataModel = new DataModelBuilder({ kind })
   .from<BlockData>("v1")
   .upgradeLegacy<OldArgs, OldUiState>(({ args, uiState }) => ({
     ...args,
     tableState: uiState.tableState,
     graphStateHistogram: uiState.graphStateHistogram ?? defaultGraphStateHistogram(),
   }))
-  .init(({ params }) => ({
-    customBlockLabel: params?.customBlockLabel ?? "",
-    inputAnchor: params?.inputAnchor,
-    filterRef: params?.filterRef,
-    mem: params?.mem,
+  // Defaults only: a block created from params gets them through `applyParams`.
+  .init(() => ({
+    customBlockLabel: "",
     tableState: createPlDataTableStateV2(),
     graphStateHistogram: defaultGraphStateHistogram(),
   }));
@@ -196,15 +195,8 @@ export const platforma = BlockModelV3.create({ dataModel, kind })
     };
   })
 
-  // Inverse of the kind's init-params contract: the same four fields `init`
-  // consumes. The table / histogram state is view state, not configuration a
-  // template carries.
-  .templateParams((data) => ({
-    inputAnchor: data.inputAnchor,
-    filterRef: data.filterRef,
-    customBlockLabel: data.customBlockLabel,
-    mem: data.mem,
-  }))
+  .templateParams(templateParams)
+  .applyParams(applyParams)
 
   // Ig datasets, each with its subset columns (e.g. Repertoire Labeling labels) as filters.
   .output(
