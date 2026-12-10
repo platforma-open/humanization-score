@@ -1,5 +1,12 @@
 # @platforma-open/milaboratories.humanness-score
 
+## 1.6.0
+
+### Patch Changes
+
+- b20ab34: The block can now take params onto an existing block: the input dataset, its subset, the label and the memory are set as the params say, while the table and histogram state are kept.
+- 2206d05: Update the block SDK (model, UI) to 1.97.
+
 ## 1.5.3
 
 ### Patch Changes

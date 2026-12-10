@@ -1,5 +1,14 @@
 # @platforma-open/milaboratories.humanness-score.ui
 
+## 1.6.0
+
+### Patch Changes
+
+- 2206d05: Update the block SDK (model, UI) to 1.97.
+- Updated dependencies [b20ab34]
+- Updated dependencies [2206d05]
+  - @platforma-open/milaboratories.humanness-score.model@1.6.0
+
 ## 1.5.3
 
 ### Patch Changes

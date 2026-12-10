@@ -1,5 +1,7 @@
 # @platforma-open/milaboratories.humanness-score.workflow
 
+## 1.6.0
+
 ## 1.5.3
 
 ## 1.5.2
