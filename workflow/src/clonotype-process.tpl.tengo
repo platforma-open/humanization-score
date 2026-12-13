@@ -42,6 +42,11 @@ self.body(func(args) {
 		baseMemGiB = args.mem
 	}
 	convMemGiB := string(int(math.max(16, baseMemGiB / 4))) + "GiB"
+	// Unset memory setting: the SDK sizes the import from its input
+	importOps := {splitDataAndSpec: true, cpu: 1}
+	if !is_undefined(args.mem) {
+		importOps.mem = convMemGiB
+	}
 
 	// main.tpl.tengo forwards only the slices of datasetSpec this template needs
 	// (the clonotype-key axis spec, the dataset's fallback label, and the trace
@@ -162,7 +167,7 @@ self.body(func(args) {
 			unit.humannessTable,
 			"parquet",
 			importSpecs,
-			{splitDataAndSpec: true, cpu: 1, mem: convMemGiB}
+			importOps
 		)
 
 		for k, v in importedColumns {
