@@ -3,6 +3,8 @@ exec := import("@platforma-sdk/workflow-tengo:exec")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 math := import("math")
 
+f := exec.formula
+
 humannessCalcSw := assets.importSoftware("@platforma-open/milaboratories.humanness-score.software:main")
 
 self.defineOutputs("result")
@@ -19,15 +21,20 @@ self.body(func(args) {
 
 	// Run the humanness scoring tool on the sequences.
 	humannessCalcCmd := exec.builder().
-		software(humannessCalcSw).
-		mem(string(int(math.max(16, baseMemGiB))) + "GiB").
-		cpu(1).
-		addFile("input.parquet", inputTable).
+		software(humannessCalcSw)
+	if !is_undefined(args.mem) {
+		humannessCalcCmd = humannessCalcCmd.mem(string(int(math.max(16, baseMemGiB))) + "GiB").cpu(1)
+	} else {
+		// 2x measured need: 2 GiB + 5.2 x input bytes, at least 4 GiB
+		humannessCalcCmd = humannessCalcCmd.resources({ onCPU: { cpu: 1, ram: f.size("input").times(5.2).plus(f.gib(2)).atLeast(f.gib(4)).staticFallback(f.gib(16)) } })
+	}
+	humannessCalcCmd = humannessCalcCmd.
+		addFile("input.parquet", inputTable, { tag: "input" }).
 		arg("input.parquet").
 		arg("result.parquet").
 		saveFile("result.parquet")
 
-	humannessResult := humannessCalcCmd.run()
+	humannessResult := humannessCalcCmd.oomRetry().run()
 
 	result := humannessResult.getFile("result.parquet")
 

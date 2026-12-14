@@ -51,7 +51,7 @@
       "support": "mailto:support@milaboratories.com",
       "description": "Score antibody sequences for humanness relative to natural human antibody repertoires",
       "longDescription": "file:../docs/description.md",
-      "changelog": "file:../CHANGELOG.md",
+      "changelog": "file:CHANGELOG.md",
       "tags": [
         "airr",
         "antibody",

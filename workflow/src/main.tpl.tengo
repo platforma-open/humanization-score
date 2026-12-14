@@ -324,7 +324,10 @@ wf.body(func(args) {
 		for i, pair in pairs {
 			add(i, pair)
 		}
-		b.mem(convMemGiB)
+		// Unset memory setting: the SDK sizes the export from its input
+		if !is_undefined(args.mem) {
+			b.mem(convMemGiB)
+		}
 		b.cpu(1)
 		return b.build()
 	}
