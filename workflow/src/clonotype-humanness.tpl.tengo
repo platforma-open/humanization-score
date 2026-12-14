@@ -34,7 +34,7 @@ self.body(func(args) {
 		arg("result.parquet").
 		saveFile("result.parquet")
 
-	humannessResult := humannessCalcCmd.run()
+	humannessResult := humannessCalcCmd.oomRetry().run()
 
 	result := humannessResult.getFile("result.parquet")
 
