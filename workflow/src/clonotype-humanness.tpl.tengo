@@ -1,5 +1,8 @@
 self := import("@platforma-sdk/workflow-tengo:tpl")
+units := import("@platforma-sdk/workflow-tengo:units")
 exec := import("@platforma-sdk/workflow-tengo:exec")
+limits := import("@platforma-sdk/workflow-tengo:exec.limits")
+execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 math := import("math")
 
@@ -23,7 +26,7 @@ self.body(func(args) {
 	humannessCalcCmd := exec.builder().
 		software(humannessCalcSw)
 	if !is_undefined(args.mem) {
-		humannessCalcCmd = humannessCalcCmd.mem(string(int(math.max(16, baseMemGiB))) + "GiB").cpu(1)
+		humannessCalcCmd = humannessCalcCmd.mem(int(math.max(16, baseMemGiB) * units.GiB)).cpu(1)
 	} else {
 		// 2x measured need: 2 GiB + 5.2 x input bytes, at least 4 GiB
 		humannessCalcCmd = humannessCalcCmd.resources({ onCPU: { cpu: 1, ram: f.size("input").times(5.2).plus(f.gib(2)).atLeast(f.gib(4)).staticFallback(f.gib(16)) } })
@@ -34,7 +37,10 @@ self.body(func(args) {
 		arg("result.parquet").
 		saveFile("result.parquet")
 
-	humannessResult := humannessCalcCmd.oomRetry().run()
+	if limits.oomFallbacksSupported(execConstants.HEAVY_QUEUE) {
+		humannessCalcCmd.oomRetry()
+	}
+	humannessResult := humannessCalcCmd.run()
 
 	result := humannessResult.getFile("result.parquet")
 
