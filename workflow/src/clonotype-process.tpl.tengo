@@ -5,7 +5,7 @@ pSpec := import("@platforma-sdk/workflow-tengo:pframes.spec")
 maps := import("@platforma-sdk/workflow-tengo:maps")
 ll := import("@platforma-sdk/workflow-tengo:ll")
 smart := import("@platforma-sdk/workflow-tengo:smart")
-math := import("math")
+resources := import(":resources")
 
 self.defineOutputs("outputHumanness", "exportPframe")
 
@@ -37,15 +37,10 @@ self.body(func(args) {
 		return ll.base32Encode(ri.CanonicalID)
 	}
 
-	baseMemGiB := 16
-	if !is_undefined(args.mem) {
-		baseMemGiB = args.mem
-	}
-	convMemGiB := string(int(math.max(16, baseMemGiB / 4))) + "GiB"
 	// Unset memory setting: the SDK sizes the import from its input
 	importOps := {splitDataAndSpec: true, cpu: 1}
 	if !is_undefined(args.mem) {
-		importOps.mem = convMemGiB
+		importOps.mem = resources.transferMemory(args.mem)
 	}
 
 	// main.tpl.tengo forwards only the slices of datasetSpec this template needs

@@ -1,0 +1,21 @@
+test := import("@platforma-sdk/workflow-tengo:test")
+resources := import(":resources")
+exec := import("@platforma-sdk/workflow-tengo:exec")
+units := import("@platforma-sdk/workflow-tengo:units")
+f := exec.formula
+
+TestManualMemory := func() {
+	test.isEqual(16 * units.GiB, resources.scorerRam(4))
+	test.isEqual(16896 * units.MiB, resources.scorerRam(16.5))
+	test.isEqual("16GiB", resources.transferMemory(16.5))
+	test.isEqual("20GiB", resources.transferMemory(83))
+}
+
+TestAutomaticMemory := func() {
+	ram := resources.scorerRam(undefined)
+	test.isEqual(16 * units.GiB, f.fallbackOf(ram))
+	files := ["input.parquet"]
+	ast := f.resolveAst(ram, { input: files }, files)
+	test.isEqual(4 * units.GiB, f.evaluateResource(ast, { size: func(files) { return 1 } }, "test"))
+	test.isEqual(28 * units.GiB, f.evaluateResource(ast, { size: func(files) { return 5 * units.GiB } }, "test"))
+}

@@ -4,7 +4,7 @@ smart := import("@platforma-sdk/workflow-tengo:smart")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 ll := import("@platforma-sdk/workflow-tengo:ll")
 pFrames := import("@platforma-sdk/workflow-tengo:pframes")
-math := import("math")
+resources := import(":resources")
 json := import("json")
 
 calculateHumannessTpl := assets.importTemplate(":clonotype-humanness")
@@ -131,11 +131,6 @@ wf.body(func(args) {
 
 	columnsWithSequences := args.columns
 	datasetSpec := columnsWithSequences.getSpec(args.inputAnchor)
-
-	baseMemGiB := 16
-	if !is_undefined(args.mem) {
-		baseMemGiB = args.mem
-	}
 
 	// Optional subset: only its clonotypes enter the scoring tables. The trace roots in the
 	// filter so downstream labels name it.
@@ -298,7 +293,6 @@ wf.body(func(args) {
 	// path). A table never mixes chains, and the region path never mixes the two
 	// shapes (VDJRegion takes precedence per chain). The Python scorer assembles
 	// the contiguous domain and applies the >=3-framework coverage gate per row.
-	convMemGiB := string(int(math.max(16, baseMemGiB / 4))) + "GiB"
 
 	// pairs is a list of {col, header}; headers must match the scorer's expected
 	// names exactly ("VDJRegion aa", or canonical "FR1 aa".."FR4 aa").
@@ -326,7 +320,7 @@ wf.body(func(args) {
 		}
 		// Unset memory setting: the SDK sizes the export from its input
 		if !is_undefined(args.mem) {
-			b.mem(convMemGiB)
+			b.mem(resources.transferMemory(args.mem))
 		}
 		b.cpu(1)
 		return b.build()
