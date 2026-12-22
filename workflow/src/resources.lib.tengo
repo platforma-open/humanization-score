@@ -8,9 +8,9 @@ scorerRam := func(memGiB) {
 	if !is_undefined(memGiB) {
 		return int(math.max(16, memGiB) * units.GiB)
 	}
-	// Twice the measured need, with a 4 GiB minimum.
+	// Cover twice the measured need for both full and per-region inputs.
 	// Backends without resource formulas use the previous 16 GiB request.
-	return f.size("input").times(5.2).plus(f.gib(2)).atLeast(f.gib(4)).staticFallback(f.gib(16))
+	return f.size("input").times(10.5).plus(f.mib(5632)).staticFallback(f.gib(16))
 }
 
 // Explicit transfer budgets use whole GiB for both import and export.

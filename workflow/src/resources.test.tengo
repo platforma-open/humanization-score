@@ -36,8 +36,11 @@ check := func(mem, expectedBytes) {
 					return bytes
 				} }, "ram")
 			}
-			test.isEqual(4 * units.GiB, evaluate(1))
-			test.isEqual(28 * units.GiB, evaluate(5 * units.GiB))
+			test.isEqual(5632 * units.MiB, evaluate(0))
+			// Twice the measured peaks for small and large per-region inputs.
+			test.isTrue(evaluate(36 * units.MiB) >= 2 * 2929 * units.MiB)
+			test.isTrue(evaluate(362 * units.MiB) >= 2 * 4649 * units.MiB)
+			test.isEqual(58 * units.GiB, evaluate(5 * units.GiB))
 		} else {
 			test.isEqual(expectedBytes, request.onCPU.ram)
 		}
