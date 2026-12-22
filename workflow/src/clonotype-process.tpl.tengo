@@ -1,4 +1,5 @@
 self := import("@platforma-sdk/workflow-tengo:tpl")
+feats := import("@platforma-sdk/workflow-tengo:feats")
 xsv := import("@platforma-sdk/workflow-tengo:pframes.xsv")
 pframes := import("@platforma-sdk/workflow-tengo:pframes")
 pSpec := import("@platforma-sdk/workflow-tengo:pframes.spec")
@@ -152,7 +153,7 @@ self.body(func(args) {
 			partitionKeyLength: 0
 		}
 
-		importedColumns := resources.importScores(xsv, unit.humannessTable, importSpecs, args.mem)
+		importedColumns := resources.importScores(xsv, unit.humannessTable, importSpecs, args.mem, feats.hasBlobSize)
 
 		for k, v in importedColumns {
 			fullSpec := maps.deepMerge(v.spec, {

@@ -63,7 +63,7 @@ TestAutomaticMemory := func() {
 }
 
 TestTransferRequests := func() {
-	checkTransfer := func(mem, expected) {
+	checkTransfer := func(mem, hasBlobSize, expected) {
 		for filtered in [false, true] {
 			// Observe the real SDK setters without rendering a backend job.
 			b := filtered ? pFrames.tableBuilder("parquet") : pFrames.parquetFileBuilder()
@@ -75,7 +75,7 @@ TestTransferRequests := func() {
 			factory := filtered ? {
 				tableBuilder: func(format) { test.isEqual("parquet", format); return b }
 			} : { parquetFileBuilder: func() { return b } }
-			resources.exportBuilder(factory, filtered, mem)
+			resources.exportBuilder(factory, filtered, mem, hasBlobSize)
 			test.isEqual(expected, request)
 		}
 
@@ -84,11 +84,14 @@ TestTransferRequests := func() {
 			test.isEqual("parquet", format)
 			return opts
 		} }
-		opts := resources.importScores(xsv, "table", {}, mem)
+		opts := resources.importScores(xsv, "table", {}, mem, hasBlobSize)
 		expected.splitDataAndSpec = true
 		test.isEqual(expected, opts)
 	}
-	checkTransfer(undefined, { cpu: 1 })
-	checkTransfer(16.5, { cpu: 1, mem: "16GiB" })
-	checkTransfer(83, { cpu: 1, mem: "20GiB" })
+	checkTransfer(undefined, true, { cpu: 1 })
+	checkTransfer(undefined, false, { cpu: 1, mem: "16GiB" })
+	for hasBlobSize in [false, true] {
+		checkTransfer(16.5, hasBlobSize, { cpu: 1, mem: "16GiB" })
+		checkTransfer(83, hasBlobSize, { cpu: 1, mem: "20GiB" })
+	}
 }

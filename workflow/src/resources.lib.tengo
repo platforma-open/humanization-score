@@ -13,8 +13,11 @@ scorerRam := func(memGiB) {
 	return f.size("input").times(10.5).plus(f.mib(5632)).staticFallback(f.gib(16))
 }
 
-// Explicit transfer budgets use whole GiB for both import and export.
-transferMemory := func(memGiB) {
+// Leave automatic sizing to the SDK only when the backend can measure the input.
+transferMemory := func(memGiB, hasBlobSize) {
+	if is_undefined(memGiB) {
+		return hasBlobSize ? undefined : "16GiB"
+	}
 	return string(int(math.max(16, memGiB / 4))) + "GiB"
 }
 
@@ -30,19 +33,20 @@ scorer := func(cmd, input, memGiB, supportsOOM) {
 	return cmd
 }
 
-// Leave the memory request unset for input-based SDK sizing.
-exportBuilder := func(pFrames, filtered, memGiB) {
+exportBuilder := func(pFrames, filtered, memGiB, hasBlobSize) {
 	b := filtered ? pFrames.tableBuilder("parquet").setJoinMode("full") : pFrames.parquetFileBuilder()
-	if !is_undefined(memGiB) {
-		b.mem(transferMemory(memGiB))
+	mem := transferMemory(memGiB, hasBlobSize)
+	if !is_undefined(mem) {
+		b.mem(mem)
 	}
 	return b.cpu(1)
 }
 
-importScores := func(xsv, table, specs, memGiB) {
+importScores := func(xsv, table, specs, memGiB, hasBlobSize) {
 	opts := { splitDataAndSpec: true, cpu: 1 }
-	if !is_undefined(memGiB) {
-		opts.mem = transferMemory(memGiB)
+	mem := transferMemory(memGiB, hasBlobSize)
+	if !is_undefined(mem) {
+		opts.mem = mem
 	}
 	return xsv.importFile(table, "parquet", specs, opts)
 }
