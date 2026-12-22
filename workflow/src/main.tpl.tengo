@@ -297,15 +297,12 @@ wf.body(func(args) {
 	// pairs is a list of {col, header}; headers must match the scorer's expected
 	// names exactly ("VDJRegion aa", or canonical "FR1 aa".."FR4 aa").
 	buildUnitTable := func(pairs) {
-		b := undefined
+		b := resources.exportBuilder(pFrames, !is_undefined(filterColumn), args.mem)
 		add := undefined
 		if is_undefined(filterColumn) {
-			// The plain builder, so unfiltered runs are unchanged
-			b = pFrames.parquetFileBuilder()
 			add = func(i, pair) { b.add(pair.col, {header: pair.header}) }
 		} else {
 			// Every column is its own filtered primary, full-joined: a clonotype may lack some regions
-			b = pFrames.tableBuilder("parquet").setJoinMode("full")
 			add = func(i, pair) {
 				b.addPrimary("col" + string(i), {
 					__isPrimaryRef: "v1",
@@ -318,11 +315,6 @@ wf.body(func(args) {
 		for i, pair in pairs {
 			add(i, pair)
 		}
-		// Unset memory setting: the SDK sizes the export from its input
-		if !is_undefined(args.mem) {
-			b.mem(resources.transferMemory(args.mem))
-		}
-		b.cpu(1)
 		return b.build()
 	}
 

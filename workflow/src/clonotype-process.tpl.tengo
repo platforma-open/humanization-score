@@ -37,12 +37,6 @@ self.body(func(args) {
 		return ll.base32Encode(ri.CanonicalID)
 	}
 
-	// Unset memory setting: the SDK sizes the import from its input
-	importOps := {splitDataAndSpec: true, cpu: 1}
-	if !is_undefined(args.mem) {
-		importOps.mem = resources.transferMemory(args.mem)
-	}
-
 	// main.tpl.tengo forwards only the slices of datasetSpec this template needs
 	// (the clonotype-key axis spec, the dataset's fallback label, and the trace
 	// annotation), so an unrelated change in datasetSpec does not bust this cache.
@@ -158,12 +152,7 @@ self.body(func(args) {
 			partitionKeyLength: 0
 		}
 
-		importedColumns := xsv.importFile(
-			unit.humannessTable,
-			"parquet",
-			importSpecs,
-			importOps
-		)
+		importedColumns := resources.importScores(xsv, unit.humannessTable, importSpecs, args.mem)
 
 		for k, v in importedColumns {
 			fullSpec := maps.deepMerge(v.spec, {

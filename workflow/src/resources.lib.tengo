@@ -30,4 +30,21 @@ scorer := func(cmd, input, memGiB, supportsOOM) {
 	return cmd
 }
 
-export { scorer: scorer, transferMemory: transferMemory }
+// Leave the memory request unset for input-based SDK sizing.
+exportBuilder := func(pFrames, filtered, memGiB) {
+	b := filtered ? pFrames.tableBuilder("parquet").setJoinMode("full") : pFrames.parquetFileBuilder()
+	if !is_undefined(memGiB) {
+		b.mem(transferMemory(memGiB))
+	}
+	return b.cpu(1)
+}
+
+importScores := func(xsv, table, specs, memGiB) {
+	opts := { splitDataAndSpec: true, cpu: 1 }
+	if !is_undefined(memGiB) {
+		opts.mem = transferMemory(memGiB)
+	}
+	return xsv.importFile(table, "parquet", specs, opts)
+}
+
+export { scorer: scorer, exportBuilder: exportBuilder, importScores: importScores }

@@ -3,6 +3,7 @@ exec := import("@platforma-sdk/workflow-tengo:exec")
 fallback := import("@platforma-sdk/workflow-tengo:exec.fallback")
 units := import("@platforma-sdk/workflow-tengo:units")
 resources := import(":resources")
+pFrames := import("@platforma-sdk/workflow-tengo:pframes")
 f := exec.formula
 
 check := func(mem, expectedBytes) {
@@ -55,10 +56,39 @@ check := func(mem, expectedBytes) {
 TestManualMemory := func() {
 	check(4, 16 * units.GiB)
 	check(16.5, 16896 * units.MiB)
-	test.isEqual("16GiB", resources.transferMemory(16.5))
-	test.isEqual("20GiB", resources.transferMemory(83))
 }
 
 TestAutomaticMemory := func() {
 	check(undefined, 16 * units.GiB)
+}
+
+TestTransferRequests := func() {
+	checkTransfer := func(mem, expected) {
+		for filtered in [false, true] {
+			// Observe the real SDK setters without rendering a backend job.
+			b := filtered ? pFrames.tableBuilder("parquet") : pFrames.parquetFileBuilder()
+			setMem := b.mem
+			setCpu := b.cpu
+			request := {}
+			b.mem = func(value) { request.mem = value; return setMem(value) }
+			b.cpu = func(value) { request.cpu = value; return setCpu(value) }
+			factory := filtered ? {
+				tableBuilder: func(format) { test.isEqual("parquet", format); return b }
+			} : { parquetFileBuilder: func() { return b } }
+			resources.exportBuilder(factory, filtered, mem)
+			test.isEqual(expected, request)
+		}
+
+		// Capture the exact options passed to xsv.importFile.
+		xsv := { importFile: func(table, format, specs, opts) {
+			test.isEqual("parquet", format)
+			return opts
+		} }
+		opts := resources.importScores(xsv, "table", {}, mem)
+		expected.splitDataAndSpec = true
+		test.isEqual(expected, opts)
+	}
+	checkTransfer(undefined, { cpu: 1 })
+	checkTransfer(16.5, { cpu: 1, mem: "16GiB" })
+	checkTransfer(83, { cpu: 1, mem: "20GiB" })
 }
