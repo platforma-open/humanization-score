@@ -1,7 +1,6 @@
 self := import("@platforma-sdk/workflow-tengo:tpl")
 exec := import("@platforma-sdk/workflow-tengo:exec")
 execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
-execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 resources := import(":resources")
 
@@ -15,20 +14,12 @@ self.body(func(args) {
 	inputTable := args.table
 
 	// Run the humanness scoring tool on the sequences.
-	humannessCalcCmd := exec.builder().
+	humannessResult := resources.scorer(exec.builder(), inputTable, args.mem, execLimits.oomFallbacksSupported).
 		software(humannessCalcSw).
-		resources({ onCPU: { cpu: 1, ram: resources.scorerRam(args.mem) } }).
-		addFile("input.parquet", inputTable, { tag: "input" }).
 		arg("input.parquet").
 		arg("result.parquet").
-		saveFile("result.parquet")
-
-	// Without OOM reporting, oomRetry() starts with the largest retry
-	// allocation. Keep the original request on unsupported queues.
-	if execLimits.oomFallbacksSupported(execConstants.HEAVY_QUEUE) {
-		humannessCalcCmd.oomRetry()
-	}
-	humannessResult := humannessCalcCmd.run()
+		saveFile("result.parquet").
+		run()
 
 	result := humannessResult.getFile("result.parquet")
 

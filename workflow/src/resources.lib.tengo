@@ -1,3 +1,4 @@
+execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
 exec := import("@platforma-sdk/workflow-tengo:exec")
 units := import("@platforma-sdk/workflow-tengo:units")
 math := import("math")
@@ -17,4 +18,16 @@ transferMemory := func(memGiB) {
 	return string(int(math.max(16, memGiB / 4))) + "GiB"
 }
 
-export { scorerRam: scorerRam, transferMemory: transferMemory }
+scorer := func(cmd, input, memGiB, supportsOOM) {
+	queue := execConstants.HEAVY_QUEUE
+	cmd.resources({ queue: queue, onCPU: { cpu: 1, ram: scorerRam(memGiB) } })
+	cmd.addFile("input.parquet", input, { tag: "input" })
+	// Without OOM reporting, oomRetry() starts with the largest retry
+	// allocation. Keep the initial request on unsupported queues.
+	if supportsOOM(queue) {
+		cmd.oomRetry()
+	}
+	return cmd
+}
+
+export { scorer: scorer, transferMemory: transferMemory }
