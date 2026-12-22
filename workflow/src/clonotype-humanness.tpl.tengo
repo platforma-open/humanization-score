@@ -23,6 +23,8 @@ self.body(func(args) {
 		arg("result.parquet").
 		saveFile("result.parquet")
 
+	// Without OOM reporting, oomRetry() starts with the largest retry
+	// allocation. Keep the original request on unsupported queues.
 	if execLimits.oomFallbacksSupported(execConstants.HEAVY_QUEUE) {
 		humannessCalcCmd.oomRetry()
 	}
