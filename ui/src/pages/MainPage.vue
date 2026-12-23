@@ -108,8 +108,7 @@ watch(
       >
         <template #tooltip>
           Leave blank for automatic sizing. A manual value can lower the memory request. Scoring
-          uses at least 16 GiB. Export and import use a quarter of the value (at least 16 GiB) and
-          lose automatic retries.
+          uses at least 16 GiB. Export and import use a quarter of the value (at least 16 GiB).
         </template>
       </PlNumberField>
     </PlAccordionSection>
