@@ -4,8 +4,7 @@ render := import("@platforma-sdk/workflow-tengo:render")
 smart := import("@platforma-sdk/workflow-tengo:smart")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 ll := import("@platforma-sdk/workflow-tengo:ll")
-pFrames := import("@platforma-sdk/workflow-tengo:pframes")
-resources := import(":resources")
+exportTable := import(":export-table")
 json := import("json")
 
 calculateHumannessTpl := assets.importTemplate(":clonotype-humanness")
@@ -298,25 +297,7 @@ wf.body(func(args) {
 	// pairs is a list of {col, header}; headers must match the scorer's expected
 	// names exactly ("VDJRegion aa", or canonical "FR1 aa".."FR4 aa").
 	buildUnitTable := func(pairs) {
-		b := resources.exportBuilder(pFrames, !is_undefined(filterColumn), args.mem, feats.hasBlobSize)
-		add := undefined
-		if is_undefined(filterColumn) {
-			add = func(i, pair) { b.add(pair.col, {header: pair.header}) }
-		} else {
-			// Every column is its own filtered primary, full-joined: a clonotype may lack some regions
-			add = func(i, pair) {
-				b.addPrimary("col" + string(i), {
-					__isPrimaryRef: "v1",
-					column: pair.col,
-					filter: filterColumn
-				}, {header: pair.header})
-			}
-		}
-		b.setAxisHeader(datasetSpec.axesSpec[1], "clonotypeKey")
-		for i, pair in pairs {
-			add(i, pair)
-		}
-		return b.build()
+		return exportTable(pairs, filterColumn, args.mem, feats.hasBlobSize)
 	}
 
 	// Resolve the source for one chain. `chain` is the scClonotypeChain value for

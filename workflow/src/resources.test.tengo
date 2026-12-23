@@ -3,7 +3,7 @@ exec := import("@platforma-sdk/workflow-tengo:exec")
 fallback := import("@platforma-sdk/workflow-tengo:exec.fallback")
 units := import("@platforma-sdk/workflow-tengo:units")
 resources := import(":resources")
-pFrames := import("@platforma-sdk/workflow-tengo:pframes")
+pt := import("@platforma-sdk/workflow-tengo:pt")
 f := exec.formula
 
 check := func(mem, expectedBytes) {
@@ -66,21 +66,20 @@ TestAutomaticMemory := func() {
 TestTransferRequests := func() {
 	checkTransfer := func(mem, hasBlobSize, gib) {
 		expected := { cpu: 1 }
-		if !is_undefined(gib) { expected.mem = string(gib) + "GiB" }
-		for filtered in [false, true] {
-			// Observe the real SDK setters without rendering a backend job.
-			b := filtered ? pFrames.tableBuilder("parquet") : pFrames.parquetFileBuilder()
-			setMem := b.mem
-			setCpu := b.cpu
-			request := {}
-			b.mem = func(value) { request.mem = value; return setMem(value) }
-			b.cpu = func(value) { request.cpu = value; return setCpu(value) }
-			factory := filtered ? {
-				tableBuilder: func(format) { test.isEqual("parquet", format); return b }
-			} : { parquetFileBuilder: func() { return b } }
-			resources.exportBuilder(factory, filtered, mem, hasBlobSize)
-			test.isEqual(expected, request)
+		if !is_undefined(gib) {
+			expected.memSlope = 0
+			expected.memFloor = gib * units.GiB
+			expected.memIntercept = gib * units.GiB
 		}
+		request := {}
+		wf := pt.workflow()
+		resources.configureExport({
+			cpu: func(value) { request.cpu = value; wf.cpu(value) },
+			memSlope: func(value) { request.memSlope = value; wf.memSlope(value) },
+			memFloor: func(value) { request.memFloor = value; wf.memFloor(value) },
+			memIntercept: func(value) { request.memIntercept = value; wf.memIntercept(value) }
+		}, mem, hasBlobSize)
+		test.isEqual(expected, request)
 
 		// Capture the exact options passed to xsv.importFile.
 		xsv := { importFile: func(table, format, specs, opts) {
@@ -88,12 +87,7 @@ TestTransferRequests := func() {
 			return opts
 		} }
 		opts := resources.importScores(xsv, "table", {}, mem, hasBlobSize)
-		expected = { cpu: 1, splitDataAndSpec: true }
-		if !is_undefined(gib) {
-			expected.memSlope = 0
-			expected.memFloor = gib * units.GiB
-			expected.memIntercept = gib * units.GiB
-		}
+		expected.splitDataAndSpec = true
 		test.isEqual(expected, opts)
 	}
 	checkTransfer(undefined, true, undefined)

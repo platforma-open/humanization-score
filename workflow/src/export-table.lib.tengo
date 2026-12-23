@@ -1,0 +1,33 @@
+pt := import("@platforma-sdk/workflow-tengo:pt")
+exportUtil := import("@platforma-sdk/workflow-tengo:pframes.export-util")
+resources := import(":resources")
+
+// Use PTabler directly because the table builders' fixed mem option disables retries.
+export func(pairs, filterColumn, memGiB, hasBlobSize) {
+	wf := pt.workflow()
+	resources.configureExport(wf, memGiB, hasBlobSize)
+	entries := []
+	columns := []
+	for i, pair in pairs {
+		key := "col" + string(i)
+		entry := pt.p.column(key, pair.col)
+		if !is_undefined(filterColumn) {
+			// Each region is a separate filtered primary. Keep rows missing other regions.
+			entry = pt.p.inner(entry, pt.p.column("filter" + string(i), filterColumn))
+		}
+		entries = append(entries, entry)
+		columns = append(columns, { frameKey: key, spec: pair.col.spec, header: pair.header })
+	}
+	selectors := exportUtil.buildExportSelectors(columns, {
+		axisLabel: func(axis) { return "clonotypeKey" },
+		columnLabel: func(column) { return column.header }
+	})
+	frame := wf.frame(pt.p.full(entries...))
+	if is_undefined(filterColumn) {
+		// parquetFileBuilder wrote missing values as empty strings. Filtered
+		// tableBuilder exports instead retain native Parquet nulls.
+		frame = frame.select(pt.sc.numeric().fillNull(""), pt.sc.string().fillNull(""))
+	}
+	frame.select(selectors.columnSelectors...).save("input.parquet")
+	return wf.run().getFile("input.parquet")
+}

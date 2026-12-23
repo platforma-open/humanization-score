@@ -33,13 +33,15 @@ scorer := func(cmd, input, memGiB, supportsOOM) {
 	return cmd
 }
 
-exportBuilder := func(pFrames, filtered, memGiB, hasBlobSize) {
-	b := filtered ? pFrames.tableBuilder("parquet").setJoinMode("full") : pFrames.parquetFileBuilder()
+// A flat formula keeps the initial grant and allows PTabler to retry on OOM.
+configureExport := func(wf, memGiB, hasBlobSize) {
+	wf.cpu(1)
 	mem := transferMemory(memGiB, hasBlobSize)
 	if !is_undefined(mem) {
-		b.mem(string(mem) + "GiB")
+		wf.memSlope(0)
+		wf.memFloor(mem * units.GiB)
+		wf.memIntercept(mem * units.GiB)
 	}
-	return b.cpu(1)
 }
 
 importScores := func(xsv, table, specs, memGiB, hasBlobSize) {
@@ -54,4 +56,4 @@ importScores := func(xsv, table, specs, memGiB, hasBlobSize) {
 	return xsv.importFile(table, "parquet", specs, opts)
 }
 
-export { scorer: scorer, exportBuilder: exportBuilder, importScores: importScores }
+export { scorer: scorer, configureExport: configureExport, importScores: importScores }

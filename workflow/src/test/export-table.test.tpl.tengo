@@ -1,0 +1,28 @@
+self := import("@platforma-sdk/workflow-tengo:tpl")
+file := import("@platforma-sdk/workflow-tengo:file")
+pFrames := import("@platforma-sdk/workflow-tengo:pframes")
+exportTable := import(":export-table")
+
+self.defineOutputs("plain", "filtered", "oldPlain", "oldFiltered")
+self.body(func(inputs) {
+	col := func(id) { return { spec: inputs.specs[id], data: inputs[id] } }
+	pairs := [{ col: col("a"), header: "FR1 aa" }, { col: col("b"), header: "FR2 aa" }]
+	subset := col("subset")
+	plain := pFrames.parquetFileBuilder().cpu(1).mem("16GiB")
+	filtered := pFrames.tableBuilder("parquet").setJoinMode("full").cpu(1).mem("16GiB")
+	axis := pairs[0].col.spec.axesSpec[0]
+	plain.setAxisHeader(axis, "clonotypeKey")
+	filtered.setAxisHeader(axis, "clonotypeKey")
+	for i, pair in pairs {
+		plain.add(pair.col, { header: pair.header })
+		filtered.addPrimary("col" + string(i), {
+			__isPrimaryRef: "v1", column: pair.col, filter: subset
+		}, { header: pair.header })
+	}
+	return {
+		oldPlain: file.exportFile(plain.build()),
+		oldFiltered: file.exportFile(filtered.build()),
+		plain: file.exportFile(exportTable(pairs, undefined, undefined, false)),
+		filtered: file.exportFile(exportTable(pairs, subset, 64, true))
+	}
+})
