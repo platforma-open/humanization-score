@@ -1,6 +1,7 @@
 ---
 "@platforma-open/milaboratories.humanness-score": patch
 "@platforma-open/milaboratories.humanness-score.workflow": patch
+"@platforma-open/milaboratories.humanness-score.ui": patch
 "@platforma-open/milaboratories.humanness-score.kind": patch
 ---
 
