@@ -16,9 +16,9 @@ scorerRam := func(memGiB) {
 // Leave automatic sizing to the SDK only when the backend can measure the input.
 transferMemory := func(memGiB, hasBlobSize) {
 	if is_undefined(memGiB) {
-		return hasBlobSize ? undefined : "16GiB"
+		return hasBlobSize ? undefined : 16
 	}
-	return string(int(math.max(16, memGiB / 4))) + "GiB"
+	return int(math.max(16, memGiB / 4))
 }
 
 scorer := func(cmd, input, memGiB, supportsOOM) {
@@ -37,7 +37,7 @@ exportBuilder := func(pFrames, filtered, memGiB, hasBlobSize) {
 	b := filtered ? pFrames.tableBuilder("parquet").setJoinMode("full") : pFrames.parquetFileBuilder()
 	mem := transferMemory(memGiB, hasBlobSize)
 	if !is_undefined(mem) {
-		b.mem(mem)
+		b.mem(string(mem) + "GiB")
 	}
 	return b.cpu(1)
 }
@@ -46,7 +46,10 @@ importScores := func(xsv, table, specs, memGiB, hasBlobSize) {
 	opts := { splitDataAndSpec: true, cpu: 1 }
 	mem := transferMemory(memGiB, hasBlobSize)
 	if !is_undefined(mem) {
-		opts.mem = mem
+		// A flat formula keeps the initial grant and allows PTabler to retry on OOM.
+		opts.memSlope = 0
+		opts.memIntercept = mem * units.GiB
+		opts.memFloor = opts.memIntercept
 	}
 	return xsv.importFile(table, "parquet", specs, opts)
 }
