@@ -107,8 +107,8 @@ watch(
         :maxValue="1012"
       >
         <template #tooltip>
-          Sets the amount of memory available for the humanness score calculation. Increase for
-          large datasets (&gt;10M sequences).
+          Leave blank for automatic sizing. A manual value can lower the memory request. Scoring
+          uses at least 16 GiB. Export and import use a quarter of the value (at least 16 GiB).
         </template>
       </PlNumberField>
     </PlAccordionSection>

@@ -1,10 +1,10 @@
 wf := import("@platforma-sdk/workflow-tengo:workflow")
+feats := import("@platforma-sdk/workflow-tengo:feats")
 render := import("@platforma-sdk/workflow-tengo:render")
 smart := import("@platforma-sdk/workflow-tengo:smart")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 ll := import("@platforma-sdk/workflow-tengo:ll")
-pFrames := import("@platforma-sdk/workflow-tengo:pframes")
-math := import("math")
+exportTable := import(":export-table")
 json := import("json")
 
 calculateHumannessTpl := assets.importTemplate(":clonotype-humanness")
@@ -131,11 +131,6 @@ wf.body(func(args) {
 
 	columnsWithSequences := args.columns
 	datasetSpec := columnsWithSequences.getSpec(args.inputAnchor)
-
-	baseMemGiB := 16
-	if !is_undefined(args.mem) {
-		baseMemGiB = args.mem
-	}
 
 	// Optional subset: only its clonotypes enter the scoring tables. The trace roots in the
 	// filter so downstream labels name it.
@@ -298,35 +293,11 @@ wf.body(func(args) {
 	// path). A table never mixes chains, and the region path never mixes the two
 	// shapes (VDJRegion takes precedence per chain). The Python scorer assembles
 	// the contiguous domain and applies the >=3-framework coverage gate per row.
-	convMemGiB := string(int(math.max(16, baseMemGiB / 4))) + "GiB"
 
 	// pairs is a list of {col, header}; headers must match the scorer's expected
 	// names exactly ("VDJRegion aa", or canonical "FR1 aa".."FR4 aa").
 	buildUnitTable := func(pairs) {
-		b := undefined
-		add := undefined
-		if is_undefined(filterColumn) {
-			// The plain builder, so unfiltered runs are unchanged
-			b = pFrames.parquetFileBuilder()
-			add = func(i, pair) { b.add(pair.col, {header: pair.header}) }
-		} else {
-			// Every column is its own filtered primary, full-joined: a clonotype may lack some regions
-			b = pFrames.tableBuilder("parquet").setJoinMode("full")
-			add = func(i, pair) {
-				b.addPrimary("col" + string(i), {
-					__isPrimaryRef: "v1",
-					column: pair.col,
-					filter: filterColumn
-				}, {header: pair.header})
-			}
-		}
-		b.setAxisHeader(datasetSpec.axesSpec[1], "clonotypeKey")
-		for i, pair in pairs {
-			add(i, pair)
-		}
-		b.mem(convMemGiB)
-		b.cpu(1)
-		return b.build()
+		return exportTable(pairs, filterColumn, args.mem, feats.hasBlobSize)
 	}
 
 	// Resolve the source for one chain. `chain` is the scClonotypeChain value for

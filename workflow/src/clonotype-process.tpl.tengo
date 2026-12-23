@@ -1,11 +1,12 @@
 self := import("@platforma-sdk/workflow-tengo:tpl")
+feats := import("@platforma-sdk/workflow-tengo:feats")
 xsv := import("@platforma-sdk/workflow-tengo:pframes.xsv")
 pframes := import("@platforma-sdk/workflow-tengo:pframes")
 pSpec := import("@platforma-sdk/workflow-tengo:pframes.spec")
 maps := import("@platforma-sdk/workflow-tengo:maps")
 ll := import("@platforma-sdk/workflow-tengo:ll")
 smart := import("@platforma-sdk/workflow-tengo:smart")
-math := import("math")
+resources := import(":resources")
 
 self.defineOutputs("outputHumanness", "exportPframe")
 
@@ -36,12 +37,6 @@ self.body(func(args) {
 		}
 		return ll.base32Encode(ri.CanonicalID)
 	}
-
-	baseMemGiB := 16
-	if !is_undefined(args.mem) {
-		baseMemGiB = args.mem
-	}
-	convMemGiB := string(int(math.max(16, baseMemGiB / 4))) + "GiB"
 
 	// main.tpl.tengo forwards only the slices of datasetSpec this template needs
 	// (the clonotype-key axis spec, the dataset's fallback label, and the trace
@@ -158,12 +153,7 @@ self.body(func(args) {
 			partitionKeyLength: 0
 		}
 
-		importedColumns := xsv.importFile(
-			unit.humannessTable,
-			"parquet",
-			importSpecs,
-			{splitDataAndSpec: true, cpu: 1, mem: convMemGiB}
-		)
+		importedColumns := resources.importScores(xsv, unit.humannessTable, importSpecs, args.mem, feats.hasBlobSize)
 
 		for k, v in importedColumns {
 			fullSpec := maps.deepMerge(v.spec, {

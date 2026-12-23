@@ -1,0 +1,100 @@
+test := import("@platforma-sdk/workflow-tengo:test")
+exec := import("@platforma-sdk/workflow-tengo:exec")
+fallback := import("@platforma-sdk/workflow-tengo:exec.fallback")
+units := import("@platforma-sdk/workflow-tengo:units")
+resources := import(":resources")
+pt := import("@platforma-sdk/workflow-tengo:pt")
+f := exec.formula
+
+check := func(mem, expectedBytes) {
+	for enabled in [false, true] {
+		// Capture file tags without a backend. The SDK applies the request and builds retries.
+		cmd := exec.builder()
+		request := undefined
+		apply := cmd.resources
+		cmd.resources = func(spec) {
+			request = spec
+			return apply(spec)
+		}
+		tags := {}
+		cmd.addFile = func(name, file, opts) {
+			test.isEqual("input.parquet", name)
+			test.isEqual("input-file", file)
+			tags[opts.tag] = [name]
+		}
+		resources.scorer(cmd, "input-file", mem, func(queue) {
+			test.isEqual("heavy", queue)
+			return enabled
+		})
+		test.isEqual("heavy", request.queue)
+		test.isEqual(1, request.onCPU.cpu)
+		test.isEqual({ input: ["input.parquet"] }, tags)
+		if is_undefined(mem) {
+			ast := f.resolveAst(request.onCPU.ram, tags, ["input.parquet", "other.tsv"])
+			evaluate := func(bytes) {
+				return f.evaluateResource(ast, { size: func(files) {
+					test.isEqual(["input.parquet"], files)
+					return bytes
+				} }, "ram")
+			}
+			test.isEqual(5632 * units.MiB, evaluate(0))
+			// Twice the measured peaks for small and large per-region inputs.
+			test.isTrue(evaluate(36 * units.MiB) >= 2 * 2929 * units.MiB)
+			test.isTrue(evaluate(362 * units.MiB) >= 2 * 4649 * units.MiB)
+			test.isEqual(58 * units.GiB, evaluate(5 * units.GiB))
+		} else {
+			test.isEqual(expectedBytes, request.onCPU.ram)
+		}
+		for i, factor in (enabled ? [1, 2, 4] : [1]) {
+			if i > 0 { cmd = cmd._fallbackEntries().OOM[0].builder }
+			test.isEqual(expectedBytes * factor, fallback.ramBytes(cmd._ramRequest()))
+		}
+		test.isTrue(is_undefined(cmd._fallbackEntries()), "no additional retries")
+	}
+}
+
+TestManualMemory := func() {
+	check(1.5, 16 * units.GiB)
+	check(4, 16 * units.GiB)
+	check(16.5, 16896 * units.MiB)
+}
+
+TestAutomaticMemory := func() {
+	check(undefined, 16 * units.GiB)
+}
+
+TestTransferRequests := func() {
+	checkTransfer := func(mem, hasBlobSize, gib) {
+		expected := { cpu: 1 }
+		if !is_undefined(gib) {
+			expected.memSlope = 0
+			expected.memFloor = gib * units.GiB
+			expected.memIntercept = gib * units.GiB
+		}
+		request := {}
+		wf := pt.workflow()
+		resources.configureExport({
+			cpu: func(value) { request.cpu = value; wf.cpu(value) },
+			memSlope: func(value) { request.memSlope = value; wf.memSlope(value) },
+			memFloor: func(value) { request.memFloor = value; wf.memFloor(value) },
+			memIntercept: func(value) { request.memIntercept = value; wf.memIntercept(value) }
+		}, mem, hasBlobSize)
+		test.isEqual(expected, request)
+
+		// Capture the exact options passed to xsv.importFile.
+		xsv := { importFile: func(table, format, specs, opts) {
+			test.isEqual("parquet", format)
+			return opts
+		} }
+		opts := resources.importScores(xsv, "table", {}, mem, hasBlobSize)
+		expected.splitDataAndSpec = true
+		test.isEqual(expected, opts)
+	}
+	checkTransfer(undefined, true, undefined)
+	checkTransfer(undefined, false, 16)
+	for hasBlobSize in [false, true] {
+		checkTransfer(1.5, hasBlobSize, 16)
+		checkTransfer(16.5, hasBlobSize, 16)
+		checkTransfer(83, hasBlobSize, 20)
+	}
+}

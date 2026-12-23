@@ -1,0 +1,59 @@
+execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
+exec := import("@platforma-sdk/workflow-tengo:exec")
+units := import("@platforma-sdk/workflow-tengo:units")
+math := import("math")
+f := exec.formula
+
+scorerRam := func(memGiB) {
+	if !is_undefined(memGiB) {
+		return int(math.max(16, memGiB) * units.GiB)
+	}
+	// Cover twice the measured need for both full and per-region inputs.
+	// Backends without resource formulas use the previous 16 GiB request.
+	return f.size("input").times(10.5).plus(f.mib(5632)).staticFallback(f.gib(16))
+}
+
+// Leave automatic sizing to the SDK only when the backend can measure the input.
+transferMemory := func(memGiB, hasBlobSize) {
+	if is_undefined(memGiB) {
+		return hasBlobSize ? undefined : 16
+	}
+	return int(math.max(16, memGiB / 4))
+}
+
+scorer := func(cmd, input, memGiB, supportsOOM) {
+	queue := execConstants.HEAVY_QUEUE
+	cmd.resources({ queue: queue, onCPU: { cpu: 1, ram: scorerRam(memGiB) } })
+	cmd.addFile("input.parquet", input, { tag: "input" })
+	// Without OOM reporting, oomRetry() starts with the largest retry
+	// allocation. Keep the initial request on unsupported queues.
+	if supportsOOM(queue) {
+		cmd.oomRetry()
+	}
+	return cmd
+}
+
+// A flat formula keeps the initial grant and allows PTabler to retry on OOM.
+configureExport := func(wf, memGiB, hasBlobSize) {
+	wf.cpu(1)
+	mem := transferMemory(memGiB, hasBlobSize)
+	if !is_undefined(mem) {
+		wf.memSlope(0)
+		wf.memFloor(mem * units.GiB)
+		wf.memIntercept(mem * units.GiB)
+	}
+}
+
+importScores := func(xsv, table, specs, memGiB, hasBlobSize) {
+	opts := { splitDataAndSpec: true, cpu: 1 }
+	mem := transferMemory(memGiB, hasBlobSize)
+	if !is_undefined(mem) {
+		// A flat formula keeps the initial grant and allows PTabler to retry on OOM.
+		opts.memSlope = 0
+		opts.memIntercept = mem * units.GiB
+		opts.memFloor = opts.memIntercept
+	}
+	return xsv.importFile(table, "parquet", specs, opts)
+}
+
+export { scorer: scorer, configureExport: configureExport, importScores: importScores }
